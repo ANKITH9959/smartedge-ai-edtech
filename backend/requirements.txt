@@ -1,0 +1,8 @@
+fastapi[standard]
+python-dotenv
+SQLAlchemy
+psycopg[binary]
+passlib[bcrypt]
+email-validator
+openai
+google-genai
