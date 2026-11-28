@@ -6,3 +6,4 @@ passlib[bcrypt]
 email-validator
 openai
 google-genai
+python-jose[cryptography]
