@@ -1,4 +1,4 @@
-const API_BASE_URL = "http://127.0.0.1:8010";
+const API_BASE_URL = "https://smartedge-ai-edtech.onrender.com";
 
 // Check backend connection
 export async function checkBackendHealth() {
