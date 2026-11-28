@@ -8,6 +8,12 @@ load_dotenv(ENV_PATH)
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+app = FastAPI(
+    title="SmartEdge AI EdTech Platform",
+    description="AI-powered personalized learning platform",
+    version="1.0.0"
+)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
