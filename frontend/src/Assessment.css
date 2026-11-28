@@ -1,0 +1,136 @@
+.assessment-section {
+  padding: 60px 20px;
+  background: #f5f7fb;
+}
+
+.assessment-container {
+  max-width: 850px;
+  margin: auto;
+}
+
+.assessment-section h2 {
+  text-align: center;
+  color: #172554;
+  font-size: 32px;
+}
+
+.assessment-subtitle {
+  text-align: center;
+  color: #64748b;
+  margin-bottom: 30px;
+}
+
+.assessment-selector {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 15px;
+  margin-bottom: 30px;
+  flex-wrap: wrap;
+}
+
+.assessment-selector select {
+  padding: 10px 15px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 16px;
+}
+
+.assessment-question {
+  background: white;
+  padding: 22px;
+  margin-bottom: 20px;
+  border-radius: 12px;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.06);
+}
+
+.assessment-question h3 {
+  color: #1e293b;
+  margin-bottom: 18px;
+}
+
+.assessment-options {
+  display: grid;
+  gap: 12px;
+}
+
+.assessment-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.assessment-option.selected {
+  border-color: #2563eb;
+  background: #eff6ff;
+}
+
+.assessment-option.correct {
+  border-color: #16a34a;
+  background: #f0fdf4;
+}
+
+.assessment-option.incorrect {
+  border-color: #dc2626;
+  background: #fef2f2;
+}
+
+.assessment-option input {
+  cursor: pointer;
+}
+
+.assessment-explanation {
+  margin-top: 15px;
+  padding: 12px;
+  background: #f8fafc;
+  border-radius: 8px;
+  color: #334155;
+}
+
+.assessment-explanation p {
+  margin-top: 6px;
+}
+
+.assessment-button {
+  display: block;
+  margin: 25px auto;
+  padding: 12px 25px;
+  border: none;
+  border-radius: 8px;
+  background: #2563eb;
+  color: white;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.assessment-button:hover {
+  background: #1d4ed8;
+}
+
+.assessment-button:disabled {
+  background: #94a3b8;
+  cursor: not-allowed;
+}
+
+.assessment-result {
+  text-align: center;
+  margin-top: 25px;
+  padding: 25px;
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.06);
+}
+
+.assessment-result h3 {
+  color: #172554;
+}
+
+.assessment-result p {
+  margin: 12px 0;
+  font-size: 18px;
+  color: #334155;
+}

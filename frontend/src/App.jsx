@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 
+import Courses from './Courses'
+import Assessment from './Assessment'
+
 import {
   checkBackendHealth,
   registerStudent,
@@ -45,6 +48,19 @@ function App() {
         setBackendStatus('Disconnected')
       })
   }, [])
+
+  // Smooth navigation
+  function scrollToSection(sectionId) {
+    document.getElementById(sectionId)?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start',
+    })
+  }
+
+  function handleNavigation(event, sectionId) {
+    event.preventDefault()
+    scrollToSection(sectionId)
+  }
 
   // Student Registration
   async function handleRegister(event) {
@@ -147,7 +163,7 @@ function App() {
     setLoginPassword('')
   }
 
-  // Fix escaped Markdown characters returned by AI
+  // Format AI Markdown
   function formatAIAnswer(answer) {
     return answer.replace(/\\([*_`~])/g, '$1')
   }
@@ -160,13 +176,33 @@ function App() {
         <h2>SmartEdge AI</h2>
 
         <nav>
-          <a href="#home">Home</a>
-          <a href="#courses">Courses</a>
-          
-          <a href="#ai-assistant">AI Assistant</a>
-          <a href="#register">Register</a>
-          <a href="#login">Login</a>
-          <a href="#dashboard">Dashboard</a>
+          <a href="#home" onClick={(e) => handleNavigation(e, 'home')}>
+            Home
+          </a>
+
+          <a href="#courses" onClick={(e) => handleNavigation(e, 'courses')}>
+            Courses
+          </a>
+
+          <a href="#assessments" onClick={(e) => handleNavigation(e, 'assessments')}>
+            Assessments
+          </a>
+
+          <a href="#ai-assistant" onClick={(e) => handleNavigation(e, 'ai-assistant')}>
+            AI Assistant
+          </a>
+
+          <a href="#register" onClick={(e) => handleNavigation(e, 'register')}>
+            Register
+          </a>
+
+          <a href="#login" onClick={(e) => handleNavigation(e, 'login')}>
+            Login
+          </a>
+
+          <a href="#dashboard" onClick={(e) => handleNavigation(e, 'dashboard')}>
+            Dashboard
+          </a>
         </nav>
       </header>
 
@@ -181,13 +217,17 @@ function App() {
             Get personalized learning, AI assistance and smart assessments.
           </p>
 
-          <a href="#register" className="hero-button">
+          <a
+            href="#register"
+            className="hero-button"
+            onClick={(e) => handleNavigation(e, 'register')}
+          >
             Get Started
           </a>
         </section>
 
-        {/* Courses and Features */}
-        <section id="courses" className="courses">
+        {/* Features */}
+        <section id="features" className="courses">
           <h2>Our Features</h2>
 
           <div className="cards">
@@ -207,6 +247,12 @@ function App() {
             </div>
           </div>
         </section>
+
+        {/* YouTube Courses */}
+        <Courses />
+
+        {/* Smart Assessments */}
+        <Assessment />
 
         {/* AI Learning Assistant */}
         <section id="ai-assistant" className="courses">
@@ -364,7 +410,12 @@ function App() {
                   <div className="dashboard-icon">📚</div>
                   <h3>My Courses</h3>
                   <p>Access your enrolled courses and learning materials.</p>
-                  <a href="#courses">Explore Courses</a>
+                  <a
+                    href="#courses"
+                    onClick={(e) => handleNavigation(e, 'courses')}
+                  >
+                    Explore Courses
+                  </a>
                 </div>
 
                 <div className="dashboard-item">
@@ -377,13 +428,24 @@ function App() {
                   <div className="dashboard-icon">🤖</div>
                   <h3>AI Learning Assistant</h3>
                   <p>Ask questions and get instant AI-powered answers.</p>
-                  <a href="#ai-assistant">Ask AI</a>
+                  <a
+                    href="#ai-assistant"
+                    onClick={(e) => handleNavigation(e, 'ai-assistant')}
+                  >
+                    Ask AI
+                  </a>
                 </div>
 
                 <div className="dashboard-item">
                   <div className="dashboard-icon">📝</div>
                   <h3>Smart Assessments</h3>
                   <p>Take quizzes and test your technical knowledge.</p>
+                  <a
+                    href="#assessments"
+                    onClick={(e) => handleNavigation(e, 'assessments')}
+                  >
+                    Start Quiz
+                  </a>
                 </div>
 
                 <div className="dashboard-item">
@@ -411,7 +473,7 @@ function App() {
 
                 <p>
                   <strong>Student ID:</strong>{' '}
-                  {profile.id || 'Not available'}
+                  {profile.id || profile.student_id || 'Not available'}
                 </p>
 
                 <p>
