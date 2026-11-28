@@ -73,23 +73,23 @@ export async function getMyProfile() {
   return data;
 }
 
-export async function askAI(message, course = 'General Learning') {
-  const response = await fetch('http://127.0.0.1:8010/ai/chat', {
-    method: 'POST',
+export async function askAI(message, course = "General Learning") {
+  const response = await fetch(`${API_BASE_URL}/ai/chat`, {
+    method: "POST",
     headers: {
-      'Content-Type': 'application/json',
+      "Content-Type": "application/json",
     },
     body: JSON.stringify({
       message,
       course,
     }),
-  })
+  });
 
-  const data = await response.json()
+  const data = await response.json();
 
   if (!response.ok) {
-    throw new Error(data.detail || 'AI request failed')
+    throw new Error(data.detail || "AI request failed");
   }
 
-  return data
+  return data;
 }
