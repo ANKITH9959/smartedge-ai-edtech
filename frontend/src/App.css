@@ -489,3 +489,52 @@ footer {
 .watch-button:hover {
   background: #1d4ed8;
 }
+.ai-input-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 15px 0;
+}
+
+.ai-input-options button,
+.image-upload-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 18px;
+  border: 1px solid #2563eb;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #2563eb;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ai-input-options button:hover,
+.image-upload-button:hover {
+  background: #eff6ff;
+}
+
+.ai-input-options button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.ai-image-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 15px 0;
+}
+
+.ai-image-preview button {
+  padding: 8px 12px;
+  border: none;
+  border-radius: 6px;
+  background: #fee2e2;
+  color: #b91c1c;
+  cursor: pointer;
+}
