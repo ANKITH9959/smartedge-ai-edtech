@@ -17,6 +17,7 @@ import './App.css'
 
 function App() {
   const [backendStatus, setBackendStatus] = useState('Checking...')
+  const [authChecking, setAuthChecking] = useState(true)
 
   // Registration states
   const [fullName, setFullName] = useState('')
@@ -38,7 +39,7 @@ function App() {
   const [aiLoading, setAiLoading] = useState(false)
   const [aiError, setAiError] = useState('')
 
-  // Backend health check
+  // Check backend health
   useEffect(() => {
     checkBackendHealth()
       .then((data) => {
@@ -46,6 +47,28 @@ function App() {
       })
       .catch(() => {
         setBackendStatus('Disconnected')
+      })
+  }, [])
+
+  // Restore the student's session after a page refresh
+  useEffect(() => {
+    const token = localStorage.getItem('access_token')
+
+    if (!token) {
+      setAuthChecking(false)
+      return
+    }
+
+    getMyProfile()
+      .then((studentProfile) => {
+        setProfile(studentProfile)
+      })
+      .catch(() => {
+        localStorage.removeItem('access_token')
+        setProfile(null)
+      })
+      .finally(() => {
+        setAuthChecking(false)
       })
   }, [])
 
@@ -69,18 +92,24 @@ function App() {
     setLoading(true)
 
     try {
-      const result = await registerStudent({
+      await registerStudent({
         full_name: fullName.trim(),
         email: email.trim(),
         password,
       })
 
-      setMessage(result?.message || 'Registration successful!')
+      setMessage('Registration successful! Please log in.')
+      setLoginEmail(email.trim())
       setFullName('')
       setEmail('')
       setPassword('')
+
+      // Move the student to the login form
+      setTimeout(() => {
+        scrollToSection('login')
+      }, 100)
     } catch (error) {
-      setMessage(error.message || 'Registration failed.')
+      setMessage(error.message || 'Registration failed. Please try again.')
     } finally {
       setLoading(false)
     }
@@ -91,7 +120,6 @@ function App() {
     event.preventDefault()
     setLoginMessage('')
     setLoginLoading(true)
-    setProfile(null)
 
     try {
       const result = await loginStudent({
@@ -111,13 +139,18 @@ function App() {
       localStorage.setItem('access_token', token)
 
       const studentProfile = await getMyProfile()
-
       setProfile(studentProfile)
-      setLoginMessage('Login successful! Profile loaded.')
       setLoginPassword('')
+      setLoginMessage('Login successful! Welcome to SmartEdge AI.')
+
+      // Show the dashboard after successful login
+      setTimeout(() => {
+        scrollToSection('dashboard')
+      }, 100)
     } catch (error) {
       localStorage.removeItem('access_token')
-      setLoginMessage(error.message || 'Login failed.')
+      setProfile(null)
+      setLoginMessage(error.message || 'Login failed. Please check your details.')
     } finally {
       setLoginLoading(false)
     }
@@ -158,9 +191,15 @@ function App() {
   function handleLogout() {
     localStorage.removeItem('access_token')
     setProfile(null)
-    setLoginMessage('Logged out successfully.')
-    setLoginEmail('')
+    setLoginMessage('You have been logged out successfully.')
     setLoginPassword('')
+    setAiQuestion('')
+    setAiAnswer('')
+    setAiError('')
+
+    setTimeout(() => {
+      scrollToSection('home')
+    }, 100)
   }
 
   // Format AI Markdown
@@ -168,9 +207,19 @@ function App() {
     return answer.replace(/\\([*_`~])/g, '$1')
   }
 
+  if (authChecking) {
+    return (
+      <div className="app">
+        <main className="courses">
+          <h2>SmartEdge AI</h2>
+          <p>Checking your login session...</p>
+        </main>
+      </div>
+    )
+  }
+
   return (
     <div className="app">
-
       {/* Navigation */}
       <header className="navbar">
         <h2>SmartEdge AI</h2>
@@ -180,35 +229,53 @@ function App() {
             Home
           </a>
 
-          <a href="#courses" onClick={(e) => handleNavigation(e, 'courses')}>
-            Courses
-          </a>
+          {profile ? (
+            <>
+              <a href="#courses" onClick={(e) => handleNavigation(e, 'courses')}>
+                Courses
+              </a>
 
-          <a href="#assessments" onClick={(e) => handleNavigation(e, 'assessments')}>
-            Assessments
-          </a>
+              <a
+                href="#assessments"
+                onClick={(e) => handleNavigation(e, 'assessments')}
+              >
+                Assessments
+              </a>
 
-          <a href="#ai-assistant" onClick={(e) => handleNavigation(e, 'ai-assistant')}>
-            AI Assistant
-          </a>
+              <a
+                href="#ai-assistant"
+                onClick={(e) => handleNavigation(e, 'ai-assistant')}
+              >
+                AI Assistant
+              </a>
 
-          <a href="#register" onClick={(e) => handleNavigation(e, 'register')}>
-            Register
-          </a>
+              <a
+                href="#dashboard"
+                onClick={(e) => handleNavigation(e, 'dashboard')}
+              >
+                Dashboard
+              </a>
 
-          <a href="#login" onClick={(e) => handleNavigation(e, 'login')}>
-            Login
-          </a>
+              <button type="button" onClick={handleLogout}>
+                Logout
+              </button>
+            </>
+          ) : (
+            <>
+              <a href="#register" onClick={(e) => handleNavigation(e, 'register')}>
+                Register
+              </a>
 
-          <a href="#dashboard" onClick={(e) => handleNavigation(e, 'dashboard')}>
-            Dashboard
-          </a>
+              <a href="#login" onClick={(e) => handleNavigation(e, 'login')}>
+                Login
+              </a>
+            </>
+          )}
         </nav>
       </header>
 
       <main>
-
-        {/* Home */}
+        {/* Public Home */}
         <section id="home" className="hero">
           <h1>Welcome to SmartEdge AI EdTech</h1>
 
@@ -217,16 +284,26 @@ function App() {
             Get personalized learning, AI assistance and smart assessments.
           </p>
 
-          <a
-            href="#register"
-            className="hero-button"
-            onClick={(e) => handleNavigation(e, 'register')}
-          >
-            Get Started
-          </a>
+          {!profile ? (
+            <a
+              href="#register"
+              className="hero-button"
+              onClick={(e) => handleNavigation(e, 'register')}
+            >
+              Get Started
+            </a>
+          ) : (
+            <a
+              href="#dashboard"
+              className="hero-button"
+              onClick={(e) => handleNavigation(e, 'dashboard')}
+            >
+              Go to Dashboard
+            </a>
+          )}
         </section>
 
-        {/* Features */}
+        {/* Public Features Overview */}
         <section id="features" className="courses">
           <h2>Our Features</h2>
 
@@ -248,259 +325,263 @@ function App() {
           </div>
         </section>
 
-        {/* YouTube Courses */}
-        <Courses />
+        {/* Registration and Login are visible only when logged out */}
+        {!profile && (
+          <>
+            {/* Student Registration */}
+            <section id="register" className="courses">
+              <h2>Student Registration</h2>
 
-        {/* Smart Assessments */}
-        <Assessment />
+              <form onSubmit={handleRegister} className="card auth-form">
+                <label htmlFor="full-name">Full Name</label>
+                <input
+                  id="full-name"
+                  type="text"
+                  placeholder="Enter your full name"
+                  value={fullName}
+                  onChange={(event) => setFullName(event.target.value)}
+                  required
+                />
 
-        {/* AI Learning Assistant */}
-        <section id="ai-assistant" className="courses">
-          <h2>AI Learning Assistant</h2>
+                <label htmlFor="register-email">Email</label>
+                <input
+                  id="register-email"
+                  type="email"
+                  placeholder="Enter your email"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  required
+                />
 
-          <form onSubmit={handleAskAI} className="card auth-form">
-            <label htmlFor="ai-question">
-              Ask your learning question
-            </label>
+                <label htmlFor="register-password">Password</label>
+                <input
+                  id="register-password"
+                  type="password"
+                  placeholder="Create your password"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  minLength={8}
+                  required
+                />
 
-            <textarea
-              id="ai-question"
-              placeholder="Example: Explain Python in simple words"
-              value={aiQuestion}
-              onChange={(event) => setAiQuestion(event.target.value)}
-              rows={4}
-              maxLength={4000}
-              required
-            />
+                <button type="submit" disabled={loading}>
+                  {loading ? 'Registering...' : 'Register'}
+                </button>
 
-            <button type="submit" disabled={aiLoading}>
-              {aiLoading ? 'Thinking...' : 'Ask AI'}
-            </button>
-
-            {aiLoading && (
-              <p className="form-message">
-                SmartEdge AI is preparing your answer...
-              </p>
-            )}
-
-            {aiAnswer && (
-              <div className="form-message">
-                <h3>AI Answer</h3>
-
-                <div className="markdown-answer">
-                  <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                    {formatAIAnswer(aiAnswer)}
-                  </ReactMarkdown>
-                </div>
-              </div>
-            )}
-
-            {aiError && (
-              <p className="form-message">{aiError}</p>
-            )}
-          </form>
-        </section>
-
-        {/* Student Registration */}
-        <section id="register" className="courses">
-          <h2>Student Registration</h2>
-
-          <form onSubmit={handleRegister} className="card auth-form">
-            <label htmlFor="full-name">Full Name</label>
-
-            <input
-              id="full-name"
-              type="text"
-              placeholder="Enter your full name"
-              value={fullName}
-              onChange={(event) => setFullName(event.target.value)}
-              required
-            />
-
-            <label htmlFor="register-email">Email</label>
-
-            <input
-              id="register-email"
-              type="email"
-              placeholder="Enter your email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              required
-            />
-
-            <label htmlFor="register-password">Password</label>
-
-            <input
-              id="register-password"
-              type="password"
-              placeholder="Create your password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              minLength={8}
-              required
-            />
-
-            <button type="submit" disabled={loading}>
-              {loading ? 'Registering...' : 'Register'}
-            </button>
-
-            {message && (
-              <p className="form-message">{message}</p>
-            )}
-          </form>
-        </section>
-
-        {/* Student Login */}
-        <section id="login" className="courses">
-          <h2>Student Login</h2>
-
-          <form onSubmit={handleLogin} className="card auth-form">
-            <label htmlFor="login-email">Email</label>
-
-            <input
-              id="login-email"
-              type="email"
-              placeholder="Enter your email"
-              value={loginEmail}
-              onChange={(event) => setLoginEmail(event.target.value)}
-              required
-            />
-
-            <label htmlFor="login-password">Password</label>
-
-            <input
-              id="login-password"
-              type="password"
-              placeholder="Enter your password"
-              value={loginPassword}
-              onChange={(event) => setLoginPassword(event.target.value)}
-              required
-            />
-
-            <button type="submit" disabled={loginLoading}>
-              {loginLoading ? 'Logging in...' : 'Login'}
-            </button>
-
-            {loginMessage && (
-              <p className="form-message">{loginMessage}</p>
-            )}
-          </form>
-        </section>
-
-        {/* Student Dashboard */}
-        <section id="dashboard" className="dashboard-section">
-          <h2>Student Dashboard</h2>
-
-          {profile ? (
-            <div className="dashboard-container">
-
-              <div className="dashboard-welcome">
-                <h2>
-                  Welcome, {profile.full_name || profile.name || 'Student'}!
-                </h2>
+                {message && <p className="form-message">{message}</p>}
 
                 <p>
-                  Welcome to your SmartEdge AI personalized learning platform.
-                </p>
-              </div>
-
-              <div className="dashboard-grid">
-
-                <div className="dashboard-item">
-                  <div className="dashboard-icon">📚</div>
-                  <h3>My Courses</h3>
-                  <p>Access your enrolled courses and learning materials.</p>
+                  Already registered?{' '}
                   <a
-                    href="#courses"
-                    onClick={(e) => handleNavigation(e, 'courses')}
+                    href="#login"
+                    onClick={(e) => handleNavigation(e, 'login')}
                   >
-                    Explore Courses
+                    Login here
                   </a>
-                </div>
+                </p>
+              </form>
+            </section>
 
-                <div className="dashboard-item">
-                  <div className="dashboard-icon">📊</div>
-                  <h3>Learning Progress</h3>
-                  <p>Monitor your learning activities and progress.</p>
-                </div>
+            {/* Student Login */}
+            <section id="login" className="courses">
+              <h2>Student Login</h2>
 
-                <div className="dashboard-item">
-                  <div className="dashboard-icon">🤖</div>
-                  <h3>AI Learning Assistant</h3>
-                  <p>Ask questions and get instant AI-powered answers.</p>
+              <form onSubmit={handleLogin} className="card auth-form">
+                <label htmlFor="login-email">Email</label>
+                <input
+                  id="login-email"
+                  type="email"
+                  placeholder="Enter your email"
+                  value={loginEmail}
+                  onChange={(event) => setLoginEmail(event.target.value)}
+                  required
+                />
+
+                <label htmlFor="login-password">Password</label>
+                <input
+                  id="login-password"
+                  type="password"
+                  placeholder="Enter your password"
+                  value={loginPassword}
+                  onChange={(event) => setLoginPassword(event.target.value)}
+                  required
+                />
+
+                <button type="submit" disabled={loginLoading}>
+                  {loginLoading ? 'Logging in...' : 'Login'}
+                </button>
+
+                {loginMessage && (
+                  <p className="form-message">{loginMessage}</p>
+                )}
+
+                <p>
+                  New student?{' '}
                   <a
-                    href="#ai-assistant"
-                    onClick={(e) => handleNavigation(e, 'ai-assistant')}
+                    href="#register"
+                    onClick={(e) => handleNavigation(e, 'register')}
                   >
-                    Ask AI
+                    Register here
                   </a>
+                </p>
+              </form>
+            </section>
+          </>
+        )}
+
+        {/* Protected student learning area */}
+        {profile && (
+          <>
+            {/* Courses component should contain an element with id="courses" */}
+            <Courses />
+
+            {/* Assessment component should contain an element with id="assessments" */}
+            <Assessment />
+
+            {/* AI Learning Assistant */}
+            <section id="ai-assistant" className="courses">
+              <h2>AI Learning Assistant</h2>
+
+              <form onSubmit={handleAskAI} className="card auth-form">
+                <label htmlFor="ai-question">
+                  Ask your learning question
+                </label>
+
+                <textarea
+                  id="ai-question"
+                  placeholder="Example: Explain Python in simple words"
+                  value={aiQuestion}
+                  onChange={(event) => setAiQuestion(event.target.value)}
+                  rows={4}
+                  maxLength={4000}
+                  required
+                />
+
+                <button type="submit" disabled={aiLoading}>
+                  {aiLoading ? 'Thinking...' : 'Ask AI'}
+                </button>
+
+                {aiLoading && (
+                  <p className="form-message">
+                    SmartEdge AI is preparing your answer...
+                  </p>
+                )}
+
+                {aiAnswer && (
+                  <div className="form-message">
+                    <h3>AI Answer</h3>
+                    <div className="markdown-answer">
+                      <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                        {formatAIAnswer(aiAnswer)}
+                      </ReactMarkdown>
+                    </div>
+                  </div>
+                )}
+
+                {aiError && <p className="form-message">{aiError}</p>}
+              </form>
+            </section>
+
+            {/* Student Dashboard */}
+            <section id="dashboard" className="dashboard-section">
+              <h2>Student Dashboard</h2>
+
+              <div className="dashboard-container">
+                <div className="dashboard-welcome">
+                  <h2>
+                    Welcome, {profile.full_name || profile.name || 'Student'}!
+                  </h2>
+                  <p>
+                    Welcome to your SmartEdge AI personalized learning platform.
+                  </p>
                 </div>
 
-                <div className="dashboard-item">
-                  <div className="dashboard-icon">📝</div>
-                  <h3>Smart Assessments</h3>
-                  <p>Take quizzes and test your technical knowledge.</p>
-                  <a
-                    href="#assessments"
-                    onClick={(e) => handleNavigation(e, 'assessments')}
-                  >
-                    Start Quiz
-                  </a>
+                <div className="dashboard-grid">
+                  <div className="dashboard-item">
+                    <div className="dashboard-icon">📚</div>
+                    <h3>My Courses</h3>
+                    <p>Access your learning materials and courses.</p>
+                    <a
+                      href="#courses"
+                      onClick={(e) => handleNavigation(e, 'courses')}
+                    >
+                      Explore Courses
+                    </a>
+                  </div>
+
+                  <div className="dashboard-item">
+                    <div className="dashboard-icon">📊</div>
+                    <h3>Learning Progress</h3>
+                    <p>Monitor your learning activities and progress.</p>
+                  </div>
+
+                  <div className="dashboard-item">
+                    <div className="dashboard-icon">🤖</div>
+                    <h3>AI Learning Assistant</h3>
+                    <p>Ask questions and get AI-powered answers.</p>
+                    <a
+                      href="#ai-assistant"
+                      onClick={(e) => handleNavigation(e, 'ai-assistant')}
+                    >
+                      Ask AI
+                    </a>
+                  </div>
+
+                  <div className="dashboard-item">
+                    <div className="dashboard-icon">📝</div>
+                    <h3>Smart Assessments</h3>
+                    <p>Take quizzes and test your technical knowledge.</p>
+                    <a
+                      href="#assessments"
+                      onClick={(e) => handleNavigation(e, 'assessments')}
+                    >
+                      Start Quiz
+                    </a>
+                  </div>
+
+                  <div className="dashboard-item">
+                    <div className="dashboard-icon">🎯</div>
+                    <h3>Personalized Learning</h3>
+                    <p>Discover learning recommendations based on your needs.</p>
+                  </div>
+
+                  <div className="dashboard-item">
+                    <div className="dashboard-icon">👤</div>
+                    <h3>My Profile</h3>
+                    <p>View your registered student information.</p>
+                  </div>
                 </div>
 
-                <div className="dashboard-item">
-                  <div className="dashboard-icon">🎯</div>
-                  <h3>Personalized Learning</h3>
-                  <p>Discover learning recommendations based on your needs.</p>
+                <div className="student-profile">
+                  <h3>Student Profile</h3>
+                  <p>
+                    <strong>Name:</strong>{' '}
+                    {profile.full_name || profile.name || 'Student'}
+                  </p>
+                  <p>
+                    <strong>Student ID:</strong>{' '}
+                    {profile.id || profile.student_id || 'Not available'}
+                  </p>
+                  <p>
+                    <strong>Email:</strong> {profile.email}
+                  </p>
                 </div>
 
-                <div className="dashboard-item">
-                  <div className="dashboard-icon">👤</div>
-                  <h3>My Profile</h3>
-                  <p>View your registered student information.</p>
-                </div>
-
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="logout-button"
+                >
+                  Logout
+                </button>
               </div>
-
-              {/* Student Profile */}
-              <div className="student-profile">
-                <h3>Student Profile</h3>
-
-                <p>
-                  <strong>Name:</strong>{' '}
-                  {profile.full_name || profile.name || 'Student'}
-                </p>
-
-                <p>
-                  <strong>Student ID:</strong>{' '}
-                  {profile.id || profile.student_id || 'Not available'}
-                </p>
-
-                <p>
-                  <strong>Email:</strong> {profile.email}
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="logout-button"
-              >
-                Logout
-              </button>
-
-            </div>
-          ) : (
-            <p className="dashboard-message">
-              Please login to view your dashboard.
-            </p>
-          )}
-        </section>
+            </section>
+          </>
+        )}
 
         {/* Backend Status */}
         <section className="backend-status">
           <h3>Backend Connection</h3>
-
           <p>
             Status:{' '}
             <span
@@ -514,14 +595,11 @@ function App() {
             </span>
           </p>
         </section>
-
       </main>
 
-      {/* Footer */}
       <footer>
         <p>© 2026 SmartEdge AI EdTech Platform</p>
       </footer>
-
     </div>
   )
 }
