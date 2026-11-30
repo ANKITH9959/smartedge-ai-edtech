@@ -7,3 +7,9 @@ email-validator
 openai
 google-genai
 python-jose[cryptography]
+python-multipart
+pypdf
+python-docx
+reportlab
+google-genai
+python-dotenv
