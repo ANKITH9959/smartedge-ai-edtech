@@ -1,10 +1,12 @@
 
-
 import os
 import secrets
 import smtplib
+import logging
 from email.message import EmailMessage
 from email.utils import formataddr
+
+logger = logging.getLogger(__name__)
 
 
 def generate_otp():
@@ -15,15 +17,15 @@ def send_otp_email(email, otp, expiry_minutes=5):
     sender = os.getenv("SMTP_EMAIL")
     password = os.getenv("SMTP_PASSWORD")
 
+    # Validate SMTP environment variables
     if not sender or not password:
-        raise Exception("SMTP_EMAIL or SMTP_PASSWORD is missing in .env")
+        raise RuntimeError(
+            "SMTP_EMAIL or SMTP_PASSWORD is missing in environment variables"
+        )
 
     msg = EmailMessage()
     msg["Subject"] = "SmartEdge AI - Email Verification"
-
-    # Display application name instead of personal name
     msg["From"] = formataddr(("SmartEdge AI", sender))
-
     msg["To"] = email
 
     msg.set_content(
@@ -41,7 +43,17 @@ SmartEdge AI Team
 """
     )
 
-    with smtplib.SMTP("smtp.gmail.com", 587, timeout=20) as server:
-        server.starttls()
-        server.login(sender, password)
-        server.send_message(msg)
+    try:
+        with smtplib.SMTP("smtp.gmail.com", 587, timeout=30) as server:
+            server.ehlo()
+            server.starttls()
+            server.ehlo()
+            server.login(sender, password)
+            server.send_message(msg)
+
+        logger.info("OTP email sent successfully to %s", email)
+        return True
+
+    except Exception:
+        logger.exception("Failed to send OTP email")
+        raise
