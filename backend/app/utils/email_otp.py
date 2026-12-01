@@ -1,15 +1,17 @@
 
+
 import os
 import secrets
 import smtplib
 from email.message import EmailMessage
+from email.utils import formataddr
 
 
 def generate_otp():
     return str(secrets.randbelow(900000) + 100000)
 
 
-def send_otp_email(email, otp):
+def send_otp_email(email, otp, expiry_minutes=5):
     sender = os.getenv("SMTP_EMAIL")
     password = os.getenv("SMTP_PASSWORD")
 
@@ -18,7 +20,10 @@ def send_otp_email(email, otp):
 
     msg = EmailMessage()
     msg["Subject"] = "SmartEdge AI - Email Verification"
-    msg["From"] = sender
+
+    # Display application name instead of personal name
+    msg["From"] = formataddr(("SmartEdge AI", sender))
+
     msg["To"] = email
 
     msg.set_content(
@@ -27,9 +32,12 @@ Welcome to SmartEdge AI!
 
 Your email verification OTP is: {otp}
 
-This OTP expires in 1 minute.
+This OTP expires in {expiry_minutes} minutes.
 
 Do not share your OTP with anyone.
+
+Regards,
+SmartEdge AI Team
 """
     )
 

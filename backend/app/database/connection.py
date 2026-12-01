@@ -1,3 +1,4 @@
+
 import os
 from pathlib import Path
 
@@ -25,3 +26,11 @@ SessionLocal = sessionmaker(
 )
 
 Base = declarative_base()
+
+
+def get_db():
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()

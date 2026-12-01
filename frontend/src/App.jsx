@@ -11,6 +11,7 @@ import {
   checkBackendHealth,
   registerStudent,
   verifyOTP,
+  resendOTP,
   loginStudent,
   getMyProfile,
   askAI,
@@ -25,6 +26,7 @@ function App() {
   const [otp, setOtp] = useState('')
   const [otpMessage, setOtpMessage] = useState('')
   const [otpLoading, setOtpLoading] = useState(false)
+  const [resendOtpLoading, setResendOtpLoading] = useState(false)
 
   const [activeView, setActiveView] = useState('dashboard')
   const [backendStatus, setBackendStatus] = useState('Checking...')
@@ -187,6 +189,21 @@ function App() {
       setOtpMessage(error.message || 'Invalid OTP. Please try again.')
     } finally {
       setOtpLoading(false)
+    }
+  }
+
+  async function handleResendOTP() {
+    setResendOtpLoading(true)
+    setOtpMessage('')
+
+    try {
+      const result = await resendOTP(registeredEmail)
+      setOtp('')
+      setOtpMessage(result.message || 'A new OTP was sent to your email.')
+    } catch (error) {
+      setOtpMessage(error.message || 'Unable to resend OTP. Please try again.')
+    } finally {
+      setResendOtpLoading(false)
     }
   }
 
@@ -621,9 +638,17 @@ function App() {
                   <button
                     type="button"
                     onClick={handleVerifyOTP}
-                    disabled={otpLoading || otp.length !== 6}
+                    disabled={otpLoading || resendOtpLoading || otp.length !== 6}
                   >
                     {otpLoading ? 'Verifying...' : 'Verify OTP'}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleResendOTP}
+                    disabled={otpLoading || resendOtpLoading}
+                  >
+                    {resendOtpLoading ? 'Sending...' : 'Resend OTP'}
                   </button>
 
                   {otpMessage && (

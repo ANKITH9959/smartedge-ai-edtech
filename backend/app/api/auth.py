@@ -1,10 +1,11 @@
 
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session
-from pydantic import BaseModel, EmailStr, Field
 from datetime import datetime, timedelta
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, EmailStr, Field
+from sqlalchemy.orm import Session
 
 from app.database.connection import SessionLocal
 from app.database.student import Student
@@ -21,6 +22,10 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 
+# --------------------------------
+# DATABASE CONNECTION
+# --------------------------------
+
 def get_db():
     db = SessionLocal()
     try:
@@ -28,6 +33,10 @@ def get_db():
     finally:
         db.close()
 
+
+# --------------------------------
+# REQUEST MODELS
+# --------------------------------
 
 class StudentRegister(BaseModel):
     full_name: str
@@ -42,11 +51,52 @@ class StudentLogin(BaseModel):
 
 class OTPVerify(BaseModel):
     email: EmailStr
-    otp: str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")
+    otp: str = Field(
+        min_length=6,
+        max_length=6,
+        pattern=r"^\d{6}$"
+    )
+
+
+class OTPResend(BaseModel):
+    email: EmailStr
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    email: EmailStr
+    otp: str = Field(
+        min_length=6,
+        max_length=6,
+        pattern=r"^\d{6}$"
+    )
+    new_password: str
+
+
+# --------------------------------
+# HELPER: UTC TIME
+# --------------------------------
+
+def get_utc_now():
+    return datetime.utcnow()
+
+
+def get_expiry_time(minutes=5):
+    return get_utc_now() + timedelta(minutes=minutes)
+
+
+def is_otp_expired(expiry):
+    # Database DateTime column stores naive UTC timestamps.
+    expiry = expiry.replace(tzinfo=None)
+    return get_utc_now() > expiry
 
 
 # --------------------------------
 # STUDENT REGISTRATION WITH OTP
+# OTP EXPIRY: 5 MINUTES
 # --------------------------------
 
 @router.post("/register")
@@ -66,9 +116,17 @@ def register_student(
             )
 
         otp = generate_otp()
-        expiry = datetime.utcnow() + timedelta(minutes=1)
+
+        expiry = get_expiry_time(5)
 
         if existing_student:
+
+            existing_student.full_name = student.full_name
+
+            existing_student.hashed_password = hash_password(
+                student.password
+            )
+
             existing_student.otp = otp
             existing_student.otp_expiry = expiry
 
@@ -111,15 +169,60 @@ def register_student(
         raise
 
     except Exception:
+
         db.rollback()
 
-        # Print the actual error in the backend terminal
         logger.exception("STUDENT REGISTRATION FAILED")
 
         raise HTTPException(
             status_code=500,
-            detail="Registration failed. Check backend terminal for details."
+            detail="Registration failed. Check backend terminal."
         )
+
+
+# --------------------------------
+# RESEND EMAIL VERIFICATION OTP
+# --------------------------------
+
+@router.post("/resend-otp")
+def resend_otp(
+    request: OTPResend,
+    db: Session = Depends(get_db)
+):
+    student = db.query(Student).filter(
+        Student.email == request.email
+    ).first()
+
+    if not student:
+        raise HTTPException(
+            status_code=404,
+            detail="Student not found. Please register first."
+        )
+
+    if student.email_verified:
+        raise HTTPException(
+            status_code=400,
+            detail="Email is already verified. Please log in."
+        )
+
+    otp = generate_otp()
+    student.otp = otp
+    student.otp_expiry = get_expiry_time(5)
+
+    try:
+        send_otp_email(request.email, otp)
+        db.commit()
+    except Exception:
+        db.rollback()
+        logger.exception("RESENDING REGISTRATION OTP FAILED")
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to send a new OTP. Please try again."
+        )
+
+    return {
+        "message": "A new OTP was sent. It expires in 5 minutes."
+    }
 
 
 # --------------------------------
@@ -138,39 +241,54 @@ def verify_otp(
     if not student:
         raise HTTPException(
             status_code=404,
-            detail="Student not found"
+            detail="Student not found. Please register first."
         )
 
     if student.email_verified:
-        return {"message": "Email already verified"}
+        return {
+            "message": "Email already verified"
+        }
 
     if not student.otp or not student.otp_expiry:
         raise HTTPException(
             status_code=400,
-            detail="OTP not generated. Please register again."
+            detail="No active OTP. Please request a new one."
         )
 
-    if datetime.utcnow() > student.otp_expiry:
+    if is_otp_expired(student.otp_expiry):
         raise HTTPException(
             status_code=400,
-            detail="OTP expired. Please register again."
+            detail="OTP expired. Please request a new one."
         )
 
-    if student.otp != data.otp:
+    if student.otp.strip() != data.otp.strip():
         raise HTTPException(
             status_code=400,
-            detail="Invalid OTP"
+            detail="Invalid OTP. Please check your latest email."
         )
 
-    student.email_verified = True
-    student.otp = None
-    student.otp_expiry = None
+    try:
 
-    db.commit()
+        student.email_verified = True
+        student.otp = None
+        student.otp_expiry = None
 
-    return {
-        "message": "Email verified successfully. You can now login."
-    }
+        db.commit()
+
+        return {
+            "message": "Email verified successfully. You can now login."
+        }
+
+    except Exception:
+
+        db.rollback()
+
+        logger.exception("OTP VERIFICATION FAILED")
+
+        raise HTTPException(
+            status_code=500,
+            detail="OTP verification failed. Please try again."
+        )
 
 
 # --------------------------------
@@ -182,6 +300,7 @@ def login_student(
     student: StudentLogin,
     db: Session = Depends(get_db)
 ):
+
     existing_student = db.query(Student).filter(
         Student.email == student.email
     ).first()
@@ -208,7 +327,9 @@ def login_student(
         )
 
     access_token = create_access_token(
-        data={"sub": existing_student.email}
+        data={
+            "sub": existing_student.email
+        }
     )
 
     return {
@@ -226,9 +347,128 @@ def login_student(
 def get_my_profile(
     current_student: Student = Depends(get_current_student)
 ):
+
     return {
         "student_id": current_student.id,
         "full_name": current_student.full_name,
         "email": current_student.email,
         "message": "Authenticated student profile"
     }
+
+
+# --------------------------------
+# FORGOT PASSWORD
+# OTP EXPIRY: 5 MINUTES
+# --------------------------------
+
+@router.post("/forgot-password")
+def forgot_password(
+    request: ForgotPasswordRequest,
+    db: Session = Depends(get_db)
+):
+
+    student = db.query(Student).filter(
+        Student.email == request.email
+    ).first()
+
+    if not student or not student.email_verified:
+        return {
+            "message": "If the account is eligible, a reset OTP will be sent."
+        }
+
+    otp = generate_otp()
+
+    student.otp = otp
+    student.otp_expiry = get_expiry_time(5)
+
+    try:
+
+        send_otp_email(request.email, otp)
+
+        db.commit()
+
+    except Exception:
+
+        db.rollback()
+
+        logger.exception("FORGOT PASSWORD FAILED")
+
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to send password reset OTP."
+        )
+
+    return {
+        "message": "If the account is eligible, a reset OTP will be sent."
+    }
+
+
+# --------------------------------
+# RESET PASSWORD
+# --------------------------------
+
+@router.post("/reset-password")
+def reset_password(
+    request: ResetPasswordRequest,
+    db: Session = Depends(get_db)
+):
+
+    student = db.query(Student).filter(
+        Student.email == request.email
+    ).first()
+
+    if not student or not student.email_verified:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid reset request."
+        )
+
+    if not student.otp or not student.otp_expiry:
+        raise HTTPException(
+            status_code=400,
+            detail="Request a new OTP."
+        )
+
+    if is_otp_expired(student.otp_expiry):
+        raise HTTPException(
+            status_code=400,
+            detail="OTP expired."
+        )
+
+    if student.otp != request.otp:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid OTP."
+        )
+
+    if len(request.new_password) < 8:
+        raise HTTPException(
+            status_code=400,
+            detail="Password must contain at least 8 characters."
+        )
+
+    try:
+
+        student.hashed_password = hash_password(
+            request.new_password
+        )
+
+        student.otp = None
+        student.otp_expiry = None
+
+        db.commit()
+
+        return {
+            "message": "Password reset successful. Please log in."
+        }
+
+    except Exception:
+
+        db.rollback()
+
+        logger.exception("PASSWORD RESET FAILED")
+
+        raise HTTPException(
+            status_code=500,
+            detail="Password reset failed."
+        )

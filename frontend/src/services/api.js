@@ -1,4 +1,4 @@
-
+const API_BASE_URL = "https://smartedge-ai-edtech.onrender.com";
 const API_BASE_URL = "http://127.0.0.1:8001";
 
 async function handleResponse(response, defaultMessage) {
@@ -58,6 +58,19 @@ export async function verifyOTP(email, otp) {
   });
 
   return handleResponse(response, "OTP verification failed.");
+}
+
+// Resend Email Verification OTP
+export async function resendOTP(email) {
+  const response = await fetch(`${API_BASE_URL}/auth/resend-otp`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ email }),
+  });
+
+  return handleResponse(response, "Unable to resend OTP.");
 }
 
 // Student Login
