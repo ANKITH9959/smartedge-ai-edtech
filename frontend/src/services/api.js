@@ -1,5 +1,5 @@
+
 const API_BASE_URL = "https://smartedge-ai-edtech.onrender.com";
-const API_BASE_URL = "http://127.0.0.1:8001";
 
 async function handleResponse(response, defaultMessage) {
   let data;
@@ -18,6 +18,12 @@ async function handleResponse(response, defaultMessage) {
       : typeof detail === "string"
         ? detail
         : defaultMessage;
+
+    if (response.status === 404 && detail === "Not Found") {
+      throw new Error(
+        "This API route is missing on the backend. Deploy the latest backend code and try again."
+      );
+    }
 
     throw new Error(message || defaultMessage);
   }
