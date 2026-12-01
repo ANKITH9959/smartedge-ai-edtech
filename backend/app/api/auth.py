@@ -417,7 +417,8 @@ def forgot_password(
         send_otp_email(
             request.email,
             otp,
-            expiry_minutes=5
+            expiry_minutes=5,
+            purpose="password_reset"
         )
 
         db.commit()
