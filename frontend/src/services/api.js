@@ -1,4 +1,5 @@
-const API_BASE_URL = "https://smartedge-ai-edtech.onrender.com";
+
+const API_BASE_URL = "http://127.0.0.1:8001";
 
 async function handleResponse(response, defaultMessage) {
   let data;
@@ -11,6 +12,7 @@ async function handleResponse(response, defaultMessage) {
 
   if (!response.ok) {
     const detail = data?.detail;
+
     const message = Array.isArray(detail)
       ? detail.map((item) => item.msg).join(", ")
       : typeof detail === "string"
@@ -23,31 +25,55 @@ async function handleResponse(response, defaultMessage) {
   return data;
 }
 
+// Backend Health
 export async function checkBackendHealth() {
   const response = await fetch(`${API_BASE_URL}/health`);
   return handleResponse(response, "Backend connection failed.");
 }
 
+// Student Registration
 export async function registerStudent(studentData) {
   const response = await fetch(`${API_BASE_URL}/auth/register`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+    },
     body: JSON.stringify(studentData),
   });
 
   return handleResponse(response, "Registration failed.");
 }
 
+// Verify Email OTP
+export async function verifyOTP(email, otp) {
+  const response = await fetch(`${API_BASE_URL}/auth/verify-otp`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      email,
+      otp,
+    }),
+  });
+
+  return handleResponse(response, "OTP verification failed.");
+}
+
+// Student Login
 export async function loginStudent(loginData) {
   const response = await fetch(`${API_BASE_URL}/auth/login`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+    },
     body: JSON.stringify(loginData),
   });
 
   return handleResponse(response, "Login failed.");
 }
 
+// Get Student Profile
 export async function getMyProfile() {
   const token = localStorage.getItem("access_token");
 
@@ -64,6 +90,7 @@ export async function getMyProfile() {
   return handleResponse(response, "Unable to fetch profile.");
 }
 
+// AI Learning Assistant
 export async function askAI(
   message,
   course = "General Learning",

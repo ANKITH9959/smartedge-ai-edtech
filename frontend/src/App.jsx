@@ -10,6 +10,7 @@ import LearningRoadmaps from './LearningRoadmaps'
 import {
   checkBackendHealth,
   registerStudent,
+  verifyOTP,
   loginStudent,
   getMyProfile,
   askAI,
@@ -18,6 +19,13 @@ import {
 import './App.css'
 
 function App() {
+  // OTP states
+  const [showOTP, setShowOTP] = useState(false)
+  const [registeredEmail, setRegisteredEmail] = useState('')
+  const [otp, setOtp] = useState('')
+  const [otpMessage, setOtpMessage] = useState('')
+  const [otpLoading, setOtpLoading] = useState(false)
+
   const [activeView, setActiveView] = useState('dashboard')
   const [backendStatus, setBackendStatus] = useState('Checking...')
   const [authChecking, setAuthChecking] = useState(true)
@@ -102,30 +110,44 @@ function App() {
     })
   }
 
-  // Registration
+  // Student Registration
   async function handleRegister(event) {
     event.preventDefault()
+
     setMessage('')
+    setOtpMessage('')
     setLoading(true)
 
     try {
+      const studentEmail = email.trim()
+
       await registerStudent({
         full_name: fullName.trim(),
-        email: email.trim(),
+        email: studentEmail,
         password,
       })
 
-      setMessage('Registration successful! Please log in.')
-      setLoginEmail(email.trim())
+      setRegisteredEmail(studentEmail)
+      setLoginEmail(studentEmail)
+      setShowOTP(true)
+      setOtp('')
+      setOtpMessage('')
+
+      setMessage(
+        'Registration successful! Please verify your email using the OTP.'
+      )
+
       setFullName('')
       setEmail('')
       setPassword('')
 
       setTimeout(() => {
-        document.getElementById('login')?.scrollIntoView({
+        document.getElementById('verify-otp')?.scrollIntoView({
           behavior: 'smooth',
+          block: 'center',
         })
       }, 100)
+
     } catch (error) {
       setMessage(error.message || 'Registration failed. Please try again.')
     } finally {
@@ -133,9 +155,45 @@ function App() {
     }
   }
 
+  // Verify OTP
+  async function handleVerifyOTP() {
+    if (otp.length !== 6) {
+      setOtpMessage('Please enter a valid 6-digit OTP.')
+      return
+    }
+
+    setOtpLoading(true)
+    setOtpMessage('')
+
+    try {
+      const result = await verifyOTP(registeredEmail, otp)
+
+      setOtpMessage(
+        result.message || 'Email verified successfully!'
+      )
+
+      setShowOTP(false)
+      setOtp('')
+
+      alert('Email verified successfully! You can now login.')
+
+      setTimeout(() => {
+        document.getElementById('login')?.scrollIntoView({
+          behavior: 'smooth',
+        })
+      }, 100)
+
+    } catch (error) {
+      setOtpMessage(error.message || 'Invalid OTP. Please try again.')
+    } finally {
+      setOtpLoading(false)
+    }
+  }
+
   // Login
   async function handleLogin(event) {
     event.preventDefault()
+
     setLoginMessage('')
     setLoginLoading(true)
 
@@ -167,9 +225,11 @@ function App() {
         top: 0,
         behavior: 'smooth',
       })
+
     } catch (error) {
       localStorage.removeItem('access_token')
       setProfile(null)
+
       setLoginMessage(
         error.message || 'Login failed. Please check your details.'
       )
@@ -225,9 +285,16 @@ function App() {
 
   // Supported file formats
   const allowedExtensions = [
-    '.jpg', '.jpeg', '.png', '.webp',
-    '.pdf', '.docx', '.pptx',
-    '.xlsx', '.txt', '.csv',
+    'jpg',
+    'jpeg',
+    'png',
+    'webp',
+    'pdf',
+    'docx',
+    'pptx',
+    'xlsx',
+    'txt',
+    'csv',
   ]
 
   // File Upload
@@ -236,14 +303,23 @@ function App() {
 
     if (!file) return
 
+    setAiError('')
+    setAiAnswer('')
+
     const extension = file.name
-      .substring(file.name.lastIndexOf('.'))
+      .substring(file.name.lastIndexOf('.') + 1)
       .toLowerCase()
 
     if (!allowedExtensions.includes(extension)) {
       setAiError(
         'Unsupported file. Upload JPG, PNG, WEBP, PDF, DOCX, PPTX, XLSX, TXT or CSV.'
       )
+      event.target.value = ''
+      return
+    }
+
+    if (file.size === 0) {
+      setAiError('The selected file is empty.')
       event.target.value = ''
       return
     }
@@ -289,6 +365,7 @@ function App() {
     }
 
     reader.readAsDataURL(file)
+
     event.target.value = ''
   }
 
@@ -320,7 +397,6 @@ function App() {
         question,
         'General Learning',
         aiFile,
-        aiFileName,
         aiFileMime
       )
 
@@ -331,6 +407,7 @@ function App() {
       setAiAnswer(result.answer)
       setAiQuestion('')
       removeAIFile()
+
     } catch (error) {
       setAiError(error.message || 'Unable to get AI response.')
     } finally {
@@ -513,15 +590,48 @@ function App() {
                 </button>
 
                 {message && <p className="form-message">{message}</p>}
-
-                <p>
-                  Already registered?{' '}
-                  <a href="#login" onClick={(e) => handleNavigation(e, 'login')}>
-                    Login here
-                  </a>
-                </p>
               </form>
             </section>
+
+            {/* OTP Verification */}
+            {showOTP && (
+              <section id="verify-otp" className="courses">
+                <h2>Verify Your Email</h2>
+
+                <div className="card auth-form">
+                  <p>
+                    Enter the 6-digit OTP sent to <strong>{registeredEmail}</strong>
+                  </p>
+
+                  <label htmlFor="otp-input">Email OTP</label>
+
+                  <input
+                    id="otp-input"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    placeholder="Enter 6-digit OTP"
+                    value={otp}
+                    maxLength={6}
+                    onChange={(event) =>
+                      setOtp(event.target.value.replace(/\D/g, ''))
+                    }
+                  />
+
+                  <button
+                    type="button"
+                    onClick={handleVerifyOTP}
+                    disabled={otpLoading || otp.length !== 6}
+                  >
+                    {otpLoading ? 'Verifying...' : 'Verify OTP'}
+                  </button>
+
+                  {otpMessage && (
+                    <p className="form-message">{otpMessage}</p>
+                  )}
+                </div>
+              </section>
+            )}
 
             {/* Login */}
             <section id="login" className="courses">
@@ -554,14 +664,9 @@ function App() {
                   {loginLoading ? 'Logging in...' : 'Login'}
                 </button>
 
-                {loginMessage && <p className="form-message">{loginMessage}</p>}
-
-                <p>
-                  New student?{' '}
-                  <a href="#register" onClick={(e) => handleNavigation(e, 'register')}>
-                    Register here
-                  </a>
-                </p>
+                {loginMessage && (
+                  <p className="form-message">{loginMessage}</p>
+                )}
               </form>
             </section>
           </>
@@ -648,7 +753,6 @@ function App() {
               </>
             )}
 
-            {/* Back to Dashboard */}
             {activeView !== 'dashboard' && (
               <button
                 type="button"
@@ -659,10 +763,8 @@ function App() {
               </button>
             )}
 
-            {/* Courses */}
             {activeView === 'courses' && <Courses />}
 
-            {/* Assessments */}
             {activeView === 'assessments' && <Assessment />}
 
             {/* AI Assistant */}
@@ -685,7 +787,6 @@ function App() {
                     maxLength={4000}
                   />
 
-                  {/* Voice and File Upload */}
                   <div className="ai-input-options">
 
                     <button
@@ -715,7 +816,6 @@ function App() {
                     Maximum size: 10 MB.
                   </p>
 
-                  {/* Uploaded File Preview */}
                   {aiFile && (
                     <div className="ai-image-preview">
 
@@ -736,10 +836,7 @@ function App() {
                         📄 Selected file: <strong>{aiFileName}</strong>
                       </p>
 
-                      <button
-                        type="button"
-                        onClick={removeAIFile}
-                      >
+                      <button type="button" onClick={removeAIFile}>
                         ✕ Remove File
                       </button>
 
@@ -833,7 +930,6 @@ function App() {
               </section>
             )}
 
-            {/* Personalized Learning */}
             {activeView === 'recommendations' && (
               <LearningRoadmaps />
             )}

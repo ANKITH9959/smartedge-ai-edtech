@@ -1,5 +1,6 @@
 from pathlib import Path
 from dotenv import load_dotenv
+from sqlalchemy import inspect, text
 
 # Load .env
 ENV_PATH = Path(__file__).resolve().parent.parent / ".env"
@@ -25,6 +26,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "http://localhost:5173",
+        "http://127.0.0.1:5173",
         "https://smartedge-ai-edtech.vercel.app",
         "https://smartedge-ai-edtech-cru34rzmo-ankithbairapaka-5048.vercel.app",
     ],
@@ -34,6 +36,25 @@ app.add_middleware(
 )
 
 Base.metadata.create_all(bind=engine)
+
+# create_all() does not add columns to tables that already exist.
+with engine.begin() as connection:
+    student_columns = {
+        column["name"] for column in inspect(connection).get_columns("students")
+    }
+
+    student_migrations = {
+        "email_verified": (
+            "ALTER TABLE students "
+            "ADD COLUMN email_verified BOOLEAN NOT NULL DEFAULT FALSE"
+        ),
+        "otp": "ALTER TABLE students ADD COLUMN otp VARCHAR(6)",
+        "otp_expiry": "ALTER TABLE students ADD COLUMN otp_expiry TIMESTAMP",
+    }
+
+    for column_name, statement in student_migrations.items():
+        if column_name not in student_columns:
+            connection.execute(text(statement))
 
 app.include_router(auth_router)
 app.include_router(ai_router)

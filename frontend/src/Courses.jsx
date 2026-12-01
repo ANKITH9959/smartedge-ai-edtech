@@ -1,5 +1,4 @@
-
-import React from "react";
+import React, { useState } from "react";
 import "./Courses.css";
 
 const courses = [
@@ -39,9 +38,23 @@ const courses = [
     search: "Artificial Intelligence full course for beginners",
     icon: "🤖",
   },
+  {
+    title: "Business Analyst",
+    description: "Learn business analysis, Excel, SQL, requirements and Agile.",
+    search: "Business Analyst full course for beginners",
+    icon: "📊",
+  },
+  {
+    title: "Azure DevOps",
+    description: "Learn Azure DevOps, CI/CD pipelines, Git and cloud deployment.",
+    search: "Azure DevOps full course for beginners",
+    icon: "☁️",
+  },
 ];
 
 function Courses() {
+  const [showCourses, setShowCourses] = useState(false);
+
   return (
     <section id="courses" className="courses-section">
       <h2>Explore Our Courses</h2>
@@ -50,26 +63,35 @@ function Courses() {
         Learn new skills with free YouTube video tutorials.
       </p>
 
-      <div className="courses-grid">
-        {courses.map((course, index) => (
-          <div className="course-card" key={index}>
-            <div className="course-icon">{course.icon}</div>
+      <button
+        className="watch-button"
+        onClick={() => setShowCourses(!showCourses)}
+      >
+        {showCourses ? "Hide Courses ▲" : "Explore Courses ▼"}
+      </button>
 
-            <h3>{course.title}</h3>
+      {showCourses && (
+        <div className="courses-grid">
+          {courses.map((course, index) => (
+            <div className="course-card" key={index}>
+              <div className="course-icon">{course.icon}</div>
 
-            <p>{course.description}</p>
+              <h3>{course.title}</h3>
 
-            <a
-              className="watch-button"
-              href={`https://www.youtube.com/results?search_query=${encodeURIComponent(course.search)}`}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              ▶ Watch Lessons
-            </a>
-          </div>
-        ))}
-      </div>
+              <p>{course.description}</p>
+
+              <a
+                className="watch-button"
+                href={`https://www.youtube.com/results?search_query=${encodeURIComponent(course.search)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                ▶ Watch Lessons
+              </a>
+            </div>
+          ))}
+        </div>
+      )}
     </section>
   );
 }
