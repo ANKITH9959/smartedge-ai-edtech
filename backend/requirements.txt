@@ -8,6 +8,7 @@ openai
 google-genai
 python-jose[cryptography]
 python-multipart
+httpx
 pypdf
 python-docx
 reportlab

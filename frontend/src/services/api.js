@@ -13,6 +13,16 @@ async function handleResponse(response, defaultMessage) {
   if (!response.ok) {
     const detail = data?.detail;
 
+    if (
+      response.status === 500 &&
+      typeof detail === "string" &&
+      detail.includes("Check backend terminal")
+    ) {
+      throw new Error(
+        "The deployed backend is outdated. Deploy the latest backend and configure RESEND_API_KEY and RESEND_FROM_EMAIL with a verified Resend sender."
+      );
+    }
+
     const message = Array.isArray(detail)
       ? detail.map((item) => item.msg).join(", ")
       : typeof detail === "string"

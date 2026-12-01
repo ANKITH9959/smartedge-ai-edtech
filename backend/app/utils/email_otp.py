@@ -7,21 +7,28 @@ import httpx
 logger = logging.getLogger(__name__)
 
 
+class EmailDeliveryError(Exception):
+    pass
+
+
 def generate_otp():
     return str(secrets.randbelow(900000) + 100000)
 
 
 def send_otp_email(email, otp, expiry_minutes=5):
-
     api_key = os.getenv("RESEND_API_KEY")
-
     if not api_key:
-        raise Exception("RESEND_API_KEY is missing in Render")
+        raise EmailDeliveryError(
+            "Email service is not configured. Set RESEND_API_KEY in the backend environment."
+        )
 
-    sender = os.getenv(
-        "RESEND_FROM_EMAIL",
-        "SmartEdge AI <onboarding@resend.dev>"
-    )
+    sender = os.getenv("RESEND_FROM_EMAIL")
+    if not sender:
+        sender = "SmartEdge AI <onboarding@resend.dev>"
+        logger.warning(
+            "RESEND_FROM_EMAIL is unset; using Resend's test sender, "
+            "which can only deliver to the Resend account email."
+        )
 
     payload = {
         "from": sender,
@@ -52,18 +59,21 @@ def send_otp_email(email, otp, expiry_minutes=5):
             json=payload,
             timeout=30
         )
+        response.raise_for_status()
+    except httpx.HTTPStatusError as error:
+        logger.error(
+            "Resend API error: status=%s response=%s",
+            error.response.status_code,
+            error.response.text
+        )
+        raise EmailDeliveryError(
+            "Resend rejected the email. Check the API key and verified sender domain."
+        ) from error
+    except httpx.RequestError as error:
+        logger.exception("Could not reach Resend")
+        raise EmailDeliveryError(
+            "Could not reach the email service. Please try again later."
+        ) from error
 
-        if response.status_code not in (200, 201):
-            logger.error(
-                "Resend API error: status=%s response=%s",
-                response.status_code,
-                response.text
-            )
-            response.raise_for_status()
-
-        logger.info("OTP email sent successfully to %s", email)
-        return True
-
-    except Exception:
-        logger.exception("Failed to send OTP email")
-        raise
+    logger.info("OTP email accepted by Resend for %s", email)
+    return True
