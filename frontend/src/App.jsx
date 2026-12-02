@@ -15,6 +15,8 @@ import {
   loginStudent,
   getMyProfile,
   askAI,
+  forgotPassword,
+  resetPassword,
 } from './services/api'
 
 import './App.css'
@@ -45,6 +47,16 @@ function App() {
   const [loginMessage, setLoginMessage] = useState('')
   const [loginLoading, setLoginLoading] = useState(false)
   const [profile, setProfile] = useState(null)
+
+  // Forgot Password states
+  const [showForgotPassword, setShowForgotPassword] = useState(false)
+  const [resetEmail, setResetEmail] = useState('')
+  const [resetOtp, setResetOtp] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmNewPassword, setConfirmNewPassword] = useState('')
+  const [resetMessage, setResetMessage] = useState('')
+  const [resetLoading, setResetLoading] = useState(false)
+  const [otpSent, setOtpSent] = useState(false)
 
   // AI Assistant states
   const [aiQuestion, setAiQuestion] = useState('')
@@ -157,7 +169,7 @@ function App() {
     }
   }
 
-  // Verify OTP
+  // Verify Registration OTP
   async function handleVerifyOTP() {
     if (otp.length !== 6) {
       setOtpMessage('Please enter a valid 6-digit OTP.')
@@ -192,6 +204,7 @@ function App() {
     }
   }
 
+  // Resend Registration OTP
   async function handleResendOTP() {
     setResendOtpLoading(true)
     setOtpMessage('')
@@ -253,6 +266,96 @@ function App() {
     } finally {
       setLoginLoading(false)
     }
+  }
+
+  // Send Forgot Password OTP
+  async function handleForgotPassword(event) {
+    event.preventDefault()
+
+    setResetLoading(true)
+    setResetMessage('')
+
+    try {
+      await forgotPassword(resetEmail.trim())
+
+      setOtpSent(true)
+      setResetMessage(
+        'If your account is registered and verified, an OTP will be sent. Check your inbox and spam folder.'
+      )
+
+    } catch (error) {
+      setResetMessage(error.message || 'Unable to request password reset.')
+    } finally {
+      setResetLoading(false)
+    }
+  }
+
+  // Reset Password
+  async function handleResetPassword(event) {
+    event.preventDefault()
+
+    if (resetOtp.length !== 6) {
+      setResetMessage('Please enter a valid 6-digit OTP.')
+      return
+    }
+
+    if (newPassword.length < 8) {
+      setResetMessage('Password must contain at least 8 characters.')
+      return
+    }
+
+    if (newPassword !== confirmNewPassword) {
+      setResetMessage('Passwords do not match.')
+      return
+    }
+
+    setResetLoading(true)
+    setResetMessage('')
+
+    try {
+      await resetPassword(
+        resetEmail.trim(),
+        resetOtp.trim(),
+        newPassword
+      )
+
+      setShowForgotPassword(false)
+      setOtpSent(false)
+
+      setLoginEmail(resetEmail.trim())
+      setLoginPassword('')
+
+      setLoginMessage(
+        'Password reset successful. Please log in with your new password.'
+      )
+
+      setResetEmail('')
+      setResetOtp('')
+      setNewPassword('')
+      setConfirmNewPassword('')
+
+      setTimeout(() => {
+        document.getElementById('login')?.scrollIntoView({
+          behavior: 'smooth',
+        })
+      }, 100)
+
+    } catch (error) {
+      setResetMessage(error.message || 'Password reset failed.')
+    } finally {
+      setResetLoading(false)
+    }
+  }
+
+  // Close Forgot Password
+  function closeForgotPassword() {
+    setShowForgotPassword(false)
+    setOtpSent(false)
+    setResetEmail('')
+    setResetOtp('')
+    setNewPassword('')
+    setConfirmNewPassword('')
+    setResetMessage('')
   }
 
   // Voice Input
@@ -610,7 +713,7 @@ function App() {
               </form>
             </section>
 
-            {/* OTP Verification */}
+            {/* Registration OTP Verification */}
             {showOTP && (
               <section id="verify-otp" className="courses">
                 <h2>Verify Your Email</h2>
@@ -685,6 +788,35 @@ function App() {
                   required
                 />
 
+                {/* Forgot Password Link */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setResetEmail(loginEmail.trim())
+                    setResetMessage('')
+                    setOtpSent(false)
+                    setShowForgotPassword(true)
+
+                    setTimeout(() => {
+                      document.getElementById('forgot-password')?.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'center',
+                      })
+                    }, 100)
+                  }}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    color: '#2563eb',
+                    cursor: 'pointer',
+                    textDecoration: 'underline',
+                    padding: '8px 0',
+                    alignSelf: 'flex-start',
+                  }}
+                >
+                  Forgot Password?
+                </button>
+
                 <button type="submit" disabled={loginLoading}>
                   {loginLoading ? 'Logging in...' : 'Login'}
                 </button>
@@ -694,6 +826,108 @@ function App() {
                 )}
               </form>
             </section>
+
+            {/* Forgot Password Form */}
+            {showForgotPassword && (
+              <section id="forgot-password" className="courses">
+                <h2>Reset Your Password</h2>
+
+                <form
+                  onSubmit={
+                    otpSent
+                      ? handleResetPassword
+                      : handleForgotPassword
+                  }
+                  className="card auth-form"
+                >
+                  <p>
+                    {otpSent
+                      ? 'Enter the OTP sent to your registered email and choose a new password.'
+                      : 'Enter your registered email address to receive a password reset OTP.'}
+                  </p>
+
+                  <label htmlFor="reset-email">Registered Email</label>
+
+                  <input
+                    id="reset-email"
+                    type="email"
+                    placeholder="Enter your registered email"
+                    value={resetEmail}
+                    onChange={(event) => setResetEmail(event.target.value)}
+                    required
+                    disabled={otpSent}
+                  />
+
+                  {!otpSent ? (
+                    <button type="submit" disabled={resetLoading}>
+                      {resetLoading ? 'Sending OTP...' : 'Send Reset OTP'}
+                    </button>
+                  ) : (
+                    <>
+                      <label htmlFor="reset-otp">6-Digit OTP</label>
+
+                      <input
+                        id="reset-otp"
+                        type="text"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        maxLength={6}
+                        placeholder="Enter 6-digit OTP"
+                        value={resetOtp}
+                        onChange={(event) =>
+                          setResetOtp(event.target.value.replace(/\D/g, ''))
+                        }
+                        required
+                      />
+
+                      <label htmlFor="new-password">New Password</label>
+
+                      <input
+                        id="new-password"
+                        type="password"
+                        placeholder="Enter new password"
+                        value={newPassword}
+                        onChange={(event) => setNewPassword(event.target.value)}
+                        minLength={8}
+                        required
+                      />
+
+                      <label htmlFor="confirm-new-password">
+                        Confirm New Password
+                      </label>
+
+                      <input
+                        id="confirm-new-password"
+                        type="password"
+                        placeholder="Confirm new password"
+                        value={confirmNewPassword}
+                        onChange={(event) =>
+                          setConfirmNewPassword(event.target.value)
+                        }
+                        minLength={8}
+                        required
+                      />
+
+                      <button type="submit" disabled={resetLoading}>
+                        {resetLoading ? 'Resetting Password...' : 'Reset Password'}
+                      </button>
+                    </>
+                  )}
+
+                  {resetMessage && (
+                    <p className="form-message">{resetMessage}</p>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={closeForgotPassword}
+                    disabled={resetLoading}
+                  >
+                    Back to Login
+                  </button>
+                </form>
+              </section>
+            )}
           </>
         )}
 

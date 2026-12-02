@@ -144,4 +144,34 @@ export async function askAI(
   });
 
   return handleResponse(response, "AI request failed.");
+
+}
+// Forgot Password - Request OTP
+export async function forgotPassword(email) {
+  const response = await fetch(`${API_BASE_URL}/auth/forgot-password`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ email }),
+  });
+
+  return handleResponse(response, "Unable to request password reset.");
+}
+
+// Reset Password - Verify OTP and save new password
+export async function resetPassword(email, otp, newPassword) {
+  const response = await fetch(`${API_BASE_URL}/auth/reset-password`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      email,
+      otp,
+      new_password: newPassword,
+    }),
+  });
+
+  return handleResponse(response, "Password reset failed.");
 }
