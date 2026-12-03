@@ -14,6 +14,7 @@ from app.services.security import hash_password, verify_password
 from app.services.token import create_access_token
 from app.api.dependencies import get_current_student
 
+
 from app.utils.email_otp import (
     EmailDeliveryError,
     generate_otp,
@@ -405,6 +406,8 @@ def forgot_password(
         return {
             "message": "If the account is eligible, a reset OTP will be sent."
         }
+
+    
 
     otp = generate_otp()
 
